@@ -48,7 +48,15 @@ export const cloud = {
     phone?: string;
     role?: string;
   }) => cloudApi.post('/api/auth/register', data),
-
+  setupMfa: () => cloudApi.get('/api/auth/mfa/setup'),
+  
+  verifyMfa: (code: string) => 
+    cloudApi.post('/api/auth/mfa/verify', { code }),
+    
+  loginMfa: (username: string, code: string) => 
+    cloudApi.post('/api/auth/mfa/login', { username, code }),
+  registerVerifyMfa: (username: string, code: string) => 
+    cloudApi.post('/api/auth/mfa/register-verify', { username, code }),  
   listPCs: (centerId = 'main') =>
     cloudApi.get('/api/pcs', { params: { center_id: centerId } }),
 

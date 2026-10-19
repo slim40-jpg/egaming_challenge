@@ -100,7 +100,7 @@ def pull_reservations(app):
                 row = Reservation(id=entry['id'])
                 db.session.add(row)
             row.pc_id = entry['pc_id']
-            row.user_name = entry.get('username')
+            row.user_name = entry.get('user_name')
             row.start_time = datetime.fromisoformat(entry['start_time'])
             row.end_time = datetime.fromisoformat(entry['end_time'])
             row.status = entry['status']

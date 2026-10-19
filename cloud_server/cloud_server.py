@@ -9,7 +9,9 @@ from flask_jwt_extended import (
 from flask_bcrypt import Bcrypt
 from dotenv import load_dotenv
 
-# 👇 Updated: include Plan and Subscription
+# 👇 Import the dedicated MFA module
+import mfa
+
 from models import db, User, PCMirror, Reservation, Transaction, Plan, Subscription
 
 load_dotenv()
@@ -119,6 +121,16 @@ def login():
     if not user or not bcrypt.check_password_hash(user.password_hash, password):
         return jsonify({'error': 'invalid credentials'}), 401
 
+    # 👇 NEW: Check if the user has enabled MFA
+    if user.mfa_enabled:
+        # Do NOT return the token. Ask for the 6-digit code instead.
+        return jsonify({
+            'status': 'mfa_required',
+            'message': 'Please provide your 6-digit Authenticator code.',
+            'username': user.username
+        }), 200
+
+    # If MFA is not enabled, log them in normally
     token = create_access_token(
         identity=str(user.id),
         additional_claims={'username': user.username, 'role': user.role},
@@ -126,6 +138,96 @@ def login():
     return jsonify({'status': 'ok', 'access_token': token, 'user': user.to_dict()})
 
 
+# ─────────────────────────────────────────────────────────────
+# MFA ENDPOINTS
+# ─────────────────────────────────────────────────────────────
+
+@app.route('/api/auth/mfa/setup', methods=['GET'])
+@jwt_required()
+def mfa_setup():
+    """Generates the secret and QR code for the user to scan."""
+    user_id = int(get_jwt_identity())
+    user = User.query.get(user_id)
+    
+    # Generate a new secret if they don't have one
+    if not user.mfa_secret:
+        user.mfa_secret = mfa.generate_mfa_secret()
+        db.session.commit()
+        
+    # Generate the QR code using our helper
+    qr_base64 = mfa.generate_qr_code_base64(user.username, user.mfa_secret)
+    
+    return jsonify({
+        'status': 'ok',
+        'qr_code': f"data:image/png;base64,{qr_base64}",
+        'secret': user.mfa_secret # Fallback for manual entry
+    })
+
+@app.route('/api/auth/mfa/verify', methods=['POST'])
+@jwt_required()
+def mfa_verify():
+    """Verifies the 6-digit code and enables MFA."""
+    user_id = int(get_jwt_identity())
+    user = User.query.get(user_id)
+    data = request.get_json() or {}
+    code = data.get('code')
+    
+    if not user.mfa_secret:
+        return jsonify({'error': 'MFA not initialized'}), 400
+        
+    # Verify using our helper
+    if mfa.verify_mfa_code(user.mfa_secret, code):
+        user.mfa_enabled = True
+        db.session.commit()
+        return jsonify({'status': 'ok', 'message': 'MFA enabled successfully'})
+    else:
+        return jsonify({'error': 'Invalid code'}), 400
+
+@app.route('/api/auth/mfa/login', methods=['POST'])
+def mfa_login():
+    """Step 2 of login: Verify the 6-digit code and return the JWT."""
+    data = request.get_json() or {}
+    username = data.get('username')
+    code = data.get('code')
+    
+    user = User.query.filter_by(username=username).first()
+    if not user or not user.mfa_enabled or not user.mfa_secret:
+        return jsonify({'error': 'Invalid MFA request'}), 400
+        
+    # Verify using our helper
+    if mfa.verify_mfa_code(user.mfa_secret, code):
+        # Success! Generate the JWT
+        token = create_access_token(
+            identity=str(user.id),
+            additional_claims={'username': user.username, 'role': user.role},
+        )
+        return jsonify({'status': 'ok', 'access_token': token, 'user': user.to_dict()})
+    else:
+        return jsonify({'error': 'Invalid 6-digit code'}), 401
+
+@app.route('/api/auth/mfa/register-verify', methods=['POST'])
+def mfa_register_verify():
+    """Called immediately after registration to verify the first MFA code."""
+    data = request.get_json() or {}
+    username = data.get('username')
+    code = data.get('code')
+    
+    user = User.query.filter_by(username=username).first()
+    if not user or not user.mfa_secret:
+        return jsonify({'error': 'User not found or MFA not initialized'}), 404
+        
+    if mfa.verify_mfa_code(user.mfa_secret, code):
+        user.mfa_enabled = True
+        db.session.commit()
+        
+        # Generate token so they can go straight to dashboard
+        token = create_access_token(
+            identity=str(user.id),
+            additional_claims={'username': user.username, 'role': user.role},
+        )
+        return jsonify({'status': 'ok', 'access_token': token, 'user': user.to_dict()})
+    else:
+        return jsonify({'error': 'Invalid 6-digit code'}), 400
 # ─────────────────────────────────────────────────────────────
 # Public PC listing (used by player dashboard)
 # ─────────────────────────────────────────────────────────────
@@ -358,7 +460,7 @@ def deduct_wallet():
 
 
 # ─────────────────────────────────────────────────────────────
-# 👇 NEW: PLANS & SUBSCRIPTIONS
+# PLANS & SUBSCRIPTIONS
 # ─────────────────────────────────────────────────────────────
 
 @app.route('/api/plans', methods=['GET'])

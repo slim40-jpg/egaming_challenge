@@ -1314,67 +1314,127 @@ void RemoveLock()
 std::string DiscoverServer(int timeout_seconds = 20)
 {
     LogMessage("[DISCOVERY] Searching for server on the network...");
-    LogMessage("[DISCOVERY] Listening on port " + std::to_string(DISCOVERY_PORT));
 
+    // ────────────────────────────────────────────────────────────
+    // TIER 1: UDP Broadcast (Works in user session)
+    // ────────────────────────────────────────────────────────────
     SOCKET sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    if (sock == INVALID_SOCKET)
+    if (sock != INVALID_SOCKET)
     {
-        LogMessage("[DISCOVERY] Socket creation failed");
-        return "";
-    }
+        BOOL broadcast = TRUE;
+        setsockopt(sock, SOL_SOCKET, SO_BROADCAST, (char *)&broadcast, sizeof(broadcast));
 
-    BOOL broadcast = TRUE;
-    setsockopt(sock, SOL_SOCKET, SO_BROADCAST, (char *)&broadcast, sizeof(broadcast));
+        struct sockaddr_in addr;
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(DISCOVERY_PORT);
+        addr.sin_addr.s_addr = INADDR_ANY;
 
-    struct sockaddr_in addr;
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(DISCOVERY_PORT);
-    addr.sin_addr.s_addr = INADDR_ANY;
-
-    if (bind(sock, (struct sockaddr *)&addr, sizeof(addr)) == SOCKET_ERROR)
-    {
-        LogMessage("[DISCOVERY] Failed to bind to port " + std::to_string(DISCOVERY_PORT));
-        closesocket(sock);
-        return "";
-    }
-
-    DWORD timeout = timeout_seconds * 1000;
-    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout));
-
-    char buffer[256];
-    struct sockaddr_in senderAddr;
-    int senderAddrSize = sizeof(senderAddr);
-
-    auto startTime = std::chrono::steady_clock::now();
-
-    while (std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - startTime).count() < timeout_seconds)
-    {
-        int bytesReceived = recvfrom(sock, buffer, sizeof(buffer) - 1, 0,
-                                     (struct sockaddr *)&senderAddr, &senderAddrSize);
-
-        if (bytesReceived > 0)
+        if (bind(sock, (struct sockaddr *)&addr, sizeof(addr)) == 0)
         {
-            buffer[bytesReceived] = '\0';
-            std::string message(buffer);
+            DWORD timeout = timeout_seconds * 1000;
+            setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout));
 
-            if (message.find("SERVER:") == 0)
+            char buffer[256];
+            struct sockaddr_in senderAddr;
+            int senderAddrSize = sizeof(senderAddr);
+
+            auto startTime = std::chrono::steady_clock::now();
+
+            while (std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - startTime).count() < timeout_seconds)
             {
-                std::string ip = message.substr(7);
-                size_t colonPos = ip.find(':');
-                if (colonPos != std::string::npos)
-                    ip = ip.substr(0, colonPos);
-                LogMessage("[DISCOVERY] ✅ Server found at: " + ip);
-                closesocket(sock);
-                return ip;
+                int bytesReceived = recvfrom(sock, buffer, sizeof(buffer) - 1, 0,
+                                             (struct sockaddr *)&senderAddr, &senderAddrSize);
+
+                if (bytesReceived > 0)
+                {
+                    buffer[bytesReceived] = '\0';
+                    std::string message(buffer);
+
+                    if (message.find("SERVER:") == 0)
+                    {
+                        std::string ip = message.substr(7);
+                        size_t colonPos = ip.find(':');
+                        if (colonPos != std::string::npos)
+                            ip = ip.substr(0, colonPos);
+                        LogMessage("[DISCOVERY] ✅ Tier 1 (Broadcast) success: " + ip);
+                        closesocket(sock);
+                        return ip;
+                    }
+                }
             }
+        }
+        closesocket(sock);
+    }
+
+    LogMessage("[DISCOVERY] ⚠️ Tier 1 (Broadcast) failed. Trying Tier 2...");
+
+    // ────────────────────────────────────────────────────────────
+    // TIER 2: Cached IP from disk (Works in Session 0 / Services)
+    // ────────────────────────────────────────────────────────────
+    std::ifstream cachedCfg("C:\\ProgramData\\GamingAgent\\server.txt");
+    if (cachedCfg.is_open())
+    {
+        std::string cachedIP;
+        std::getline(cachedCfg, cachedIP);
+        cachedCfg.close();
+
+        // Trim whitespace
+        while (!cachedIP.empty() && (cachedIP.back() == '\n' || cachedIP.back() == '\r' || cachedIP.back() == ' '))
+            cachedIP.pop_back();
+
+        if (!cachedIP.empty())
+        {
+            // Verify it's reachable via TCP before returning it
+            SOCKET testSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+            if (testSock != INVALID_SOCKET)
+            {
+                struct sockaddr_in serverAddr = {};
+                serverAddr.sin_family = AF_INET;
+                serverAddr.sin_port = htons(8003);
+                serverAddr.sin_addr.s_addr = inet_addr(cachedIP.c_str());
+
+                DWORD testTimeout = 2000;
+                setsockopt(testSock, SOL_SOCKET, SO_RCVTIMEO, (const char *)&testTimeout, sizeof(testTimeout));
+
+                if (connect(testSock, (struct sockaddr *)&serverAddr, sizeof(serverAddr)) == 0)
+                {
+                    LogMessage("[DISCOVERY] ✅ Tier 2 (Cached IP) success: " + cachedIP);
+                    closesocket(testSock);
+                    return cachedIP;
+                }
+                closesocket(testSock);
+            }
+            LogMessage("[DISCOVERY] Cached IP unreachable: " + cachedIP);
         }
     }
 
-    LogMessage("[DISCOVERY] ❌ Server not found (timeout)");
-    closesocket(sock);
+    LogMessage("[DISCOVERY] ⚠️ Tier 2 (Cached) failed. Trying Tier 3...");
+
+    // ────────────────────────────────────────────────────────────
+    // TIER 3: Hardcoded Fallback
+    // ────────────────────────────────────────────────────────────
+    std::string fallbackIP = "192.168.1.20"; // 👈 CHANGE THIS to your server's actual IP
+
+    SOCKET testSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (testSock != INVALID_SOCKET)
+    {
+        struct sockaddr_in serverAddr = {};
+        serverAddr.sin_family = AF_INET;
+        serverAddr.sin_port = htons(8003);
+        serverAddr.sin_addr.s_addr = inet_addr(fallbackIP.c_str());
+
+        if (connect(testSock, (struct sockaddr *)&serverAddr, sizeof(serverAddr)) == 0)
+        {
+            LogMessage("[DISCOVERY] ✅ Tier 3 (Fallback) success: " + fallbackIP);
+            closesocket(testSock);
+            return fallbackIP;
+        }
+        closesocket(testSock);
+    }
+
+    LogMessage("[DISCOVERY] ❌ All discovery tiers failed.");
     return "";
 }
-
 // ============================================================
 // SEND FUNCTIONS
 // ============================================================

@@ -103,7 +103,7 @@ class PC(db.Model):
 class Session(db.Model):
     __tablename__ = 'sessions'
 
-    id = db.Column(db.String(36), primary_key=True)
+    id = db.Column(db.Integer, primary_key=True) 
     pc_id = db.Column(
         db.String(36),
         db.ForeignKey('pcs.id'),
@@ -112,8 +112,10 @@ class Session(db.Model):
     user_id = db.Column(
         db.String(36),
         db.ForeignKey('users.id'),
-        nullable=False
+        nullable=True
     )
+    user_name = db.Column(db.String(100), nullable=True)
+
     start_time = db.Column(db.DateTime, nullable=False)
     end_time = db.Column(db.DateTime)
     duration_minutes = db.Column(db.Float)

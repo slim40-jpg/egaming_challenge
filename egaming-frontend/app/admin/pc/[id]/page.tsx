@@ -277,19 +277,14 @@ export default function PCDetail({ params }: { params: Promise<{ id: string }> }
   };
 
   const fetchWallet = async () => {
-    try {
-      const token = localStorage.getItem('access_token');
-      const apiUrl = process.env.NEXT_PUBLIC_LOCAL_API_URL || 'http://localhost:8003';
-      const response = await fetch(`${apiUrl}/api/wallet`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-      const data = await response.json();
-      if (data.status === 'ok') {
-        setWalletBalance(data.wallet?.balance || 0);
-      }
-    } catch (error) {
-      console.error('Failed to fetch wallet:', error);
+  try {
+    const res = await cloud.getWallet();
+    if (res.data.status === 'ok') {
+      setWalletBalance(res.data.wallet?.balance || 0);
     }
+  } catch (error) {
+    console.error('Failed to fetch wallet:', error);
+  }
   };
 
   const handleStartSession = async () => {

@@ -330,6 +330,7 @@ def start_session():
     data = request.get_json() or {}
     pc_id = data.get('pc_id')
     user_name = data.get('user_name', 'Joueur')
+    print(f'💻 start_session: pc_id={pc_id} user_name={user_name}')
     if not pc_id:
         return jsonify({'error': 'pc_id required'}), 400
 
@@ -340,7 +341,7 @@ def start_session():
     if existing:
         return jsonify({'status': 'error', 'message': 'session already active'}), 409
 
-    s = Session(pc_id=pc_id, user_name=user_name, start_time=datetime.utcnow())
+    s = Session(pc_id=pc_id, user_name=user_name, status='active', start_time=datetime.utcnow())
     db.session.add(s)
     db.session.commit()
     return jsonify({'status': 'ok', 'session_id': s.id})
@@ -361,7 +362,7 @@ def end_session():
     s.end_time = datetime.utcnow()
     duration_sec = (s.end_time - s.start_time).total_seconds()
     s.cost = round((duration_sec / 60) * s.price_per_minute, 2)
-    s.active = False
+    s.status = 'completed'
     db.session.commit()
 
     return jsonify({'status': 'ok', 'session': {
