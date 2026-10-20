@@ -1644,6 +1644,10 @@ void ExecuteCommand(const std::string &command, const std::string &parameter)
 
     if (command == "LOCK")
     {
+        // Force save the state
+        g_OfflineState.is_locked = true;
+        SaveOfflineState();
+
         std::thread(ApplyLock).detach();
         LogMessage("[EXEC] ✅ OS Lockdown initiated");
     }
@@ -2232,6 +2236,12 @@ void WINAPI ServiceMain(DWORD argc, LPSTR *argv)
     // 👇 Initialize network resilience
     InitNetworkResilience();
 
+    // 👇 IMMEDIATE REGISTRY LOCK ON BOOT (if locked)
+    if (g_OfflineState.is_locked)
+    {
+        EnableRegistryLockdown();
+    }
+
     LogMessage("[SERVICE] Discovering server...");
     std::string serverIP = DiscoverServer(15);
     if (serverIP.empty())
@@ -2245,9 +2255,10 @@ void WINAPI ServiceMain(DWORD argc, LPSTR *argv)
         LogMessage("[SERVICE] ✅ Server discovered at: " + SERVER_URL);
 
         // 👇 Re-lock if we were locked before restart
-        if (g_OfflineState.in_session && g_OfflineState.is_locked)
+        if (g_OfflineState.is_locked)
         {
-            LogMessage("[RECOVERY] Previous session was locked — re-applying lockdown");
+            LogMessage("[RECOVERY] Previous state was locked — re-applying lockdown");
+            LockWorkStation(); // Force windows lock immediately
             std::thread(ApplyLock).detach();
         }
     }
@@ -2504,6 +2515,12 @@ int main()
     // 👇 Initialize network resilience
     InitNetworkResilience();
 
+    // 👇 IMMEDIATE REGISTRY LOCK ON BOOT (if locked)
+    if (g_OfflineState.is_locked)
+    {
+        EnableRegistryLockdown();
+    }
+
     auto devices = GetInputDevices();
     std::cout << "===========================================" << std::endl;
     std::cout << "   INPUT DEVICES DETECTED" << std::endl;
@@ -2541,9 +2558,10 @@ int main()
     std::cout << "✅ Server found at: " << SERVER_URL << std::endl;
 
     // 👇 Re-lock if we were locked before restart
-    if (g_OfflineState.in_session && g_OfflineState.is_locked)
+    if (g_OfflineState.is_locked)
     {
-        std::cout << "[RECOVERY] Previous session was locked — re-applying lockdown" << std::endl;
+        std::cout << "[RECOVERY] Previous state was locked — re-applying lockdown" << std::endl;
+        LockWorkStation(); // Force windows lock immediately
         std::thread(ApplyLock).detach();
     }
 

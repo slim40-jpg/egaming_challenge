@@ -1,78 +1,53 @@
 ```mermaid
-graph TB
-subgraph CLOUD["☁️ CLOUD LAYER (Multi-Agency)"]
-CLOUD_API["Cloud API<br/>(Master Dashboard Backend)"]
-CLOUD_DB[("Cloud DB<br/>All Venues")]
-CLOUD_API --- CLOUD_DB
-end
+graph TD
+    %% Styling Classes
+    classDef internet fill:#4a5568,stroke:#e94560,stroke-width:2px,color:#fff;
+    classDef cloud fill:#1a1a2e,stroke:#e94560,stroke-width:2px,color:#fff;
+    classDef local fill:#16213e,stroke:#e94560,stroke-width:2px,color:#fff;
+    classDef agent fill:#0f0f23,stroke:#2a2a4a,stroke-width:1px,color:#ddd;
+    classDef db fill:#2d3748,stroke:#718096,stroke-width:2px,color:#fff;
 
-    subgraph VENUE["🏢 LOCAL VENUE (Ninety Gaming House)"]
-        subgraph HOST["🖥️ HOST PC — Flask Server :8003"]
-            API["REST API<br/>(Flask)"]
-            UDP["UDP Beacon :9000<br/>(Discovery)"]
-            HK["Housekeeping<br/>Thread"]
-            SYNC["Cloud Sync<br/>Thread"]
-            DB[("Local DB<br/>SQLite/PostgreSQL")]
+    %% External Layer
+    Internet((🌐 INTERNET)):::internet
+    Ngrok[ngrok Tunnel<br/>Port 4040]:::internet
+    Internet --- Ngrok
 
-            API --- DB
-            HK --- DB
-            SYNC --- DB
-            UDP -.broadcasts.-> AGENTS
-        end
+    %% Cloud Layer
+    subgraph Cloud_Layer ["☁️ CLOUD SERVER (Flask :5000)"]
+        CloudAPI[cloud_server.py<br/>- JWT Auth & MFA<br/>- Reservations & Plans<br/>- Wallets]:::cloud
+        CloudDB[(PostgreSQL<br/>cloud_db)]:::db
+        CloudAPI <--> CloudDB
+    end
+    Ngrok <-->|HTTPS| CloudAPI
 
-        subgraph ADMIN["👨‍💼 ADMIN DASHBOARD"]
-            REACT["React Frontend<br/>(JWT Auth)"]
-        end
+    %% Local Layer
+    subgraph Local_Layer ["🏠 LOCAL SERVER (Flask :8003)"]
+        LocalAPI[server.py<br/>- Session Control<br/>- Command Queue]:::local
+        LocalDB[(PostgreSQL<br/>gaming_house)]:::db
+        Discovery[[UDP Broadcast<br/>Port 9000]]:::local
+        LocalAPI <--> LocalDB
+    end
+    CloudAPI <-->|HTTPS<br/>sync_client.py| LocalAPI
 
-        subgraph CLIENTS["🎮 GAMING CLIENTS (LAN)"]
-            AGENT1["C++ Agent<br/>PC #1<br/>AA-BB-CC-11"]
-            AGENT2["C++ Agent<br/>PC #2<br/>AA-BB-CC-22"]
-            AGENT3["C++ Agent<br/>PC #N<br/>AA-BB-CC-NN"]
-        end
+    %% Frontend Layer
+    subgraph Frontend_Layer ["💻 FRONTEND (Next.js :3000)"]
+        UI[React Dashboard & Player UI]:::agent
+    end
+    UI <-->|cloudApi: JWT / REST| CloudAPI
+    UI <-->|localApi: REST| LocalAPI
 
-        subgraph PERIPH["🔌 PERIPHERALS"]
-            USB1["USB Keyboard"]
-            USB2["USB Mouse"]
-        end
+    %% Agent Layer
+    subgraph Agent_Layer ["🖥️ GAMING PCs (C++ Agent)"]
+        Agent1[gaming_agent.exe<br/>PC #1]:::agent
+        Agent2[gaming_agent.exe<br/>PC #2]:::agent
     end
 
-    %% Admin → Server
-    REACT -->|"HTTP + JWT<br/>/api/pcs, /api/session/*,<br/>/api/command, /api/wallet/*"| API
+    %% Network Connections between Local Server and Agents
+    Discovery -.->|UDP :9000 Beacon| Agent1
+    Discovery -.->|UDP :9000 Beacon| Agent2
+    Agent1 <-->|HTTP :8003<br/>Heartbeat & Poll| LocalAPI
+    Agent2 <-->|HTTP :8003<br/>Heartbeat & Poll| LocalAPI
 
-    %% Server ↔ Cloud
-    SYNC -->|"HTTPS + API Key<br/>push telemetry"| CLOUD_API
-    CLOUD_API -.->|"pull config"| SYNC
-
-    %% Agents → Server
-    AGENT1 -->|"POST /api/heartbeat<br/>POST /api/games/installed"| API
-    AGENT2 -->|"POST /api/heartbeat<br/>POST /api/games/installed"| API
-    AGENT3 -->|"POST /api/heartbeat<br/>POST /api/games/installed"| API
-
-    AGENT1 -->|"GET /api/commands/:id<br/>(polling every 2s)"| API
-    AGENT2 -->|"GET /api/commands/:id"| API
-    AGENT3 -->|"GET /api/commands/:id"| API
-
-    %% Server → Agents (via command queue)
-    API -.->|"LOCK / SHUTDOWN / RESTART<br/>LAUNCH_GAME"| AGENT1
-    API -.->|"LOCK / SHUTDOWN / RESTART"| AGENT2
-    API -.->|"LOCK / SHUTDOWN / RESTART"| AGENT3
-
-    %% USB monitoring
-    USB1 -.USB removal alert.-> AGENT1
-    USB2 -.USB removal alert.-> AGENT1
-
-    %% Styling
-    classDef cloud fill:#e1f5ff,stroke:#0288d1,stroke-width:2px,color:#000
-    classDef server fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#000
-    classDef admin fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#000
-    classDef client fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#000
-    classDef db fill:#fce4ec,stroke:#c2185b,stroke-width:2px,color:#000
-    classDef periph fill:#fffde7,stroke:#f9a825,stroke-width:2px,color:#000
-
-    class CLOUD_API cloud
-    class API,UDP,HK,SYNC server
-    class REACT admin
-    class AGENT1,AGENT2,AGENT3 client
-    class DB,CLOUD_DB db
-    class USB1,USB2 periph
+    %% Invisible link to force the layout vertically
+    Internet ~~~ Cloud_Layer
 ```
