@@ -131,4 +131,8 @@ export const local = {
       executable: game.executable_path,
       shortcut: game.shortcut_path,
     }),
+  getMapObjects: () => localApi.get('/api/map/objects'),
+  addMapObject: (data: any) => localApi.post('/api/map/objects', data),
+  updateMapObjectPosition: (id: string, position: { x: number, y: number, z: number }) => 
+    localApi.put(`/api/map/objects/${id}/position`, { position }),  
 };

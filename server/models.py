@@ -71,6 +71,7 @@ class PC(db.Model):
     has_mouse      = db.Column(db.Boolean, default=True)
     keyboard_count = db.Column(db.Integer, default=0)
     mouse_count    = db.Column(db.Integer, default=0)
+    map_position = db.Column(db.JSON, default=lambda: {"x": 0, "y": 0, "z": 0})
     # ─────────────────────────────────────────────────
     # Read-only convenience properties.
     # These DO NOT get set by the constructor.
@@ -100,6 +101,24 @@ class PC(db.Model):
     def ram_total(self):
         return self.ram_size
 
+class MapDecoration(db.Model):
+    __tablename__ = 'map_decorations'
+    
+    id = db.Column(db.String(50), primary_key=True)
+    type = db.Column(db.String(20), nullable=False) # 'wall', 'desk', 'plant'
+    position = db.Column(db.JSON, nullable=False, default=lambda: {"x": 0, "y": 0, "z": 0})
+    rotation = db.Column(db.Float, default=0.0)
+    scale = db.Column(db.JSON, default=lambda: [1, 1, 1])
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'type': self.type,
+            'position': self.position,
+            'rotation': self.rotation,
+            'scale': self.scale
+        }
+    
 class Session(db.Model):
     __tablename__ = 'sessions'
 

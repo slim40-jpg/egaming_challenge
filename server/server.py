@@ -18,7 +18,7 @@ from flask_bcrypt import Bcrypt
 from dotenv import load_dotenv
 load_dotenv()
 
-from models import db, PC, Session, Reservation, Wallet, Command, User
+from models import MapDecoration, db, PC, Session, Reservation, Wallet, Command, User
 from state_machine import compute_state, snapshot_pc
 from sync_client import start_sync_threads
 
@@ -319,10 +319,83 @@ def launch_game():
     db.session.commit()
     return jsonify({'status': 'ok'})
 
-
+@app.route('/api/pc/<pc_id>/position', methods=['PUT'])
+@admin_required
+def update_pc_position(pc_id):
+    data = request.get_json() or {}
+    pos = data.get('position')
+    if not pos:
+        return jsonify({'error': 'position required'}), 400
+        
+    pc = PC.query.filter_by(id=pc_id).first()
+    if not pc:
+        return jsonify({'error': 'PC not found'}), 404
+        
+    pc.map_position = pos
+    db.session.commit()
+    return jsonify({'status': 'ok', 'position': pc.map_position})
 # ─────────────────────────────────────────────────────────────
 # Sessions
 # ─────────────────────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────
+# Map Decorations (Walls, Desks, Plants)
+# ─────────────────────────────────────────────────────────────
+
+@app.route('/api/map/objects', methods=['GET'])
+@jwt_required()
+def get_map_objects():
+    """Fetch all static decorations (walls, plants, etc.)"""
+    objects = MapDecoration.query.all()
+    return jsonify({'status': 'ok', 'objects': [obj.to_dict() for obj in objects]})
+
+@app.route('/api/map/objects', methods=['POST'])
+@admin_required
+def add_map_object():
+    """Add a new wall or decoration"""
+    data = request.get_json() or {}
+    
+    if not data.get('id') or not data.get('type'):
+        return jsonify({'error': 'id and type required'}), 400
+
+    obj = MapDecoration(
+        id=data['id'],
+        type=data['type'],
+        position=data.get('position', {"x": 0, "y": 0, "z": 0}),
+        rotation=data.get('rotation', 0.0),
+        scale=data.get('scale', [1, 1, 1])
+    )
+    db.session.add(obj)
+    db.session.commit()
+    return jsonify({'status': 'ok', 'object': obj.to_dict()}), 201
+
+@app.route('/api/map/objects/<obj_id>/position', methods=['PUT'])
+@admin_required
+def update_map_object_position(obj_id):
+    """Update the position of a decoration when dragged"""
+    data = request.get_json() or {}
+    pos = data.get('position')
+    if not pos:
+        return jsonify({'error': 'position required'}), 400
+        
+    obj = MapDecoration.query.filter_by(id=obj_id).first()
+    if not obj:
+        return jsonify({'error': 'Object not found'}), 404
+        
+    obj.position = pos
+    db.session.commit()
+    return jsonify({'status': 'ok', 'object': obj.to_dict()})
+
+@app.route('/api/map/objects/<obj_id>', methods=['DELETE'])
+@admin_required
+def delete_map_object(obj_id):
+    """Delete a decoration"""
+    obj = MapDecoration.query.filter_by(id=obj_id).first()
+    if not obj:
+        return jsonify({'error': 'Object not found'}), 404
+        
+    db.session.delete(obj)
+    db.session.commit()
+    return jsonify({'status': 'ok'})
 
 @app.route('/api/session/start', methods=['POST'])
 @jwt_required()
