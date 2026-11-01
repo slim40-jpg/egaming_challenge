@@ -72,6 +72,8 @@ class Reservation(db.Model):
     synced = db.Column(db.Boolean, default=False)
     synced_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    status = db.Column(db.String(20), default='pending') 
+
 
     def to_dict(self):
         return {
@@ -88,6 +90,23 @@ class Reservation(db.Model):
             'synced_at': self.synced_at.isoformat() if self.synced_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
+
+class Tournament(db.Model):
+    __tablename__ = 'tournaments'
+    id = db.Column(db.String(36), primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    game = db.Column(db.String(50), default='Valorant')
+    status = db.Column(db.String(20), default='pending') # 'pending', 'active', 'completed'
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    teams = db.relationship('TournamentTeam', backref='tournament', lazy=True)
+
+class TournamentTeam(db.Model):
+    __tablename__ = 'tournament_teams'
+    id = db.Column(db.Integer, primary_key=True)
+    tournament_id = db.Column(db.String(36), db.ForeignKey('tournaments.id'), nullable=False)
+    name = db.Column(db.String(50), nullable=False)
+    score = db.Column(db.Integer, default=0)
 
 class Plan(db.Model):
     """A subscription plan (Free, Basic, Premium, Pro Gamer)"""

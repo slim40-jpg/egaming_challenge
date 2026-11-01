@@ -37,6 +37,7 @@ localApi.interceptors.request.use((config) => {
 
 // ─────────────── Cloud calls ───────────────
 export const cloud = {
+  // Auth
   login: (username: string, password: string) =>
     cloudApi.post('/api/auth/login', { username, password }),
 
@@ -48,15 +49,16 @@ export const cloud = {
     phone?: string;
     role?: string;
   }) => cloudApi.post('/api/auth/register', data),
+
+  // MFA
   setupMfa: () => cloudApi.get('/api/auth/mfa/setup'),
-  
-  verifyMfa: (code: string) => 
-    cloudApi.post('/api/auth/mfa/verify', { code }),
-    
+  verifyMfa: (code: string) => cloudApi.post('/api/auth/mfa/verify', { code }),
   loginMfa: (username: string, code: string) => 
     cloudApi.post('/api/auth/mfa/login', { username, code }),
   registerVerifyMfa: (username: string, code: string) => 
-    cloudApi.post('/api/auth/mfa/register-verify', { username, code }),  
+    cloudApi.post('/api/auth/mfa/register-verify', { username, code }),
+
+  // PCs & Reservations (Player)
   listPCs: (centerId = 'main') =>
     cloudApi.get('/api/pcs', { params: { center_id: centerId } }),
 
@@ -73,17 +75,23 @@ export const cloud = {
       start_time: start,
       end_time: end,
     }),
+    
   bookAndPay: (pcId: string, start: string, end: string) =>
     cloudApi.post('/api/reservations/book-and-pay', {
       pc_id: pcId,
       start_time: start,
       end_time: end,
     }),
- 
 
   cancelReservation: (id: string) =>
     cloudApi.post(`/api/reservations/${id}/cancel`),
 
+  // 👇 NEW: Admin Reservation Management
+  adminListReservations: () => cloudApi.get('/api/admin/reservations'),
+  approveReservation: (id: string) => cloudApi.post(`/api/admin/reservations/${id}/approve`),
+  rejectReservation: (id: string) => cloudApi.post(`/api/admin/reservations/${id}/reject`),
+
+  // Wallet
   getWallet: () => cloudApi.get('/api/wallet'),
 
   rechargeWallet: (amount: number) =>
@@ -91,19 +99,29 @@ export const cloud = {
 
   getTransactions: () => cloudApi.get('/api/wallet/transactions'),
 
+  // Admin Users
   adminListUsers: () => cloudApi.get('/api/admin/users'),
   adminGetUser: (userId: number) => cloudApi.get(`/api/admin/users/${userId}`),
   adminTopupUser: (userId: number, amount: number) =>
     cloudApi.post(`/api/admin/users/${userId}/topup`, { amount }),
 
-  // ═══════════ NEW: manual wallet adjustment ═══════════
   adminAdjustWallet: (username: string, amount: number, reason: string) =>
     cloudApi.post('/api/admin/wallet/adjust', { username, amount, reason }),
 
+  // Subscriptions
   listPlans: () => cloudApi.get('/api/plans'),
   mySubscription: () => cloudApi.get('/api/subscription/me'),
   subscribe: (planId: number) =>
     cloudApi.post('/api/subscription/subscribe', { plan_id: planId }),
+  
+  createTournament: (name: string, game: string, teams: string[]) => 
+    cloudApi.post('/api/admin/tournaments', { name, game, teams }),
+    
+  getTournament: (id: string) => 
+    cloudApi.get(`/api/admin/tournaments/${id}`),
+  getUpcomingTournaments: () => cloudApi.get('/api/tournaments/upcoming'),
+  registerTournament: (id: string, teamName: string, pcIds: string[]) => 
+    cloudApi.post(`/api/tournaments/${id}/register`, { team_name: teamName, pc_ids: pcIds }),
 };
 
 // ─────────────── Local calls (admin only) ───────────────
@@ -131,13 +149,14 @@ export const local = {
       executable: game.executable_path,
       shortcut: game.shortcut_path,
     }),
+  
   getPCs: () => localApi.get('/api/pcs'),
   
+  // Map
   getMapObjects: () => localApi.get('/api/map/objects'),
   addMapObject: (data: any) => localApi.post('/api/map/objects', data),
   updateMapObjectPosition: (id: string, position: { x: number, y: number, z: number }) => 
     localApi.put(`/api/map/objects/${id}/position`, { position }),  
   updatePCPosition: (pcId: string, position: { x: number, y: number, z: number }) => 
     localApi.put(`/api/pc/${pcId}/position`, { position }),
-
 };

@@ -109,7 +109,6 @@ function NeonBar({
 function Floor() {
   return (
     <group>
-      {/* Glossy dark floor */}
       <Plane
         args={[50, 50]}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -123,7 +122,6 @@ function Floor() {
         />
       </Plane>
 
-      {/* Floor grid */}
       <Grid
         position={[0, -0.085, 0]}
         args={[50, 50]}
@@ -137,7 +135,6 @@ function Floor() {
         fadeStrength={1}
       />
 
-      {/* Gaming zone floor borders */}
       <NeonBar
         position={[0, 0.015, -12]}
         size={[35, 0.035, 0.08]}
@@ -150,14 +147,12 @@ function Floor() {
         color={NEON.cyan}
       />
 
-      {/* Reception floor border */}
       <NeonBar
         position={[0, 0.02, 16]}
         size={[12, 0.04, 0.12]}
         color={NEON.pink}
       />
 
-      {/* Decorative floor strips */}
       {[-16, 16].map((x) => (
         <NeonBar
           key={x}
@@ -213,13 +208,12 @@ function WallPanel({
 }
 
 // ============================================================
-// GAMING ROOM WALLS
+// GAMING CENTER WALLS
 // ============================================================
 
 function RoomDecor() {
   return (
     <group>
-      {/* Back wall */}
       <Box
         args={[50, 10, 0.5]}
         position={[0, 5, -25]}
@@ -228,7 +222,6 @@ function RoomDecor() {
         <meshStandardMaterial color="#101323" roughness={0.85} />
       </Box>
 
-      {/* Left wall */}
       <Box
         args={[0.5, 10, 50]}
         position={[-25, 5, 0]}
@@ -237,7 +230,6 @@ function RoomDecor() {
         <meshStandardMaterial color="#101323" roughness={0.85} />
       </Box>
 
-      {/* Right wall */}
       <Box
         args={[0.5, 10, 50]}
         position={[25, 5, 0]}
@@ -246,7 +238,6 @@ function RoomDecor() {
         <meshStandardMaterial color="#101323" roughness={0.85} />
       </Box>
 
-      {/* Wall baseboards */}
       <NeonBar
         position={[0, 0.15, -24.65]}
         size={[49, 0.16, 0.15]}
@@ -265,7 +256,6 @@ function RoomDecor() {
         color={NEON.pink}
       />
 
-      {/* Decorative wall panels */}
       {[-19, -13, 13, 19].map((x, i) => (
         <WallPanel
           key={x}
@@ -274,7 +264,6 @@ function RoomDecor() {
         />
       ))}
 
-      {/* Side wall panels */}
       {[-16, -7, 7, 16].map((z, i) => (
         <group
           key={z}
@@ -292,13 +281,12 @@ function RoomDecor() {
 }
 
 // ============================================================
-// GAMING CENTER BRANDING
+// NINETY GAMING HOUSE BRANDING
 // ============================================================
 
 function GamingSign() {
   return (
     <group position={[0, 6.9, -24.45]}>
-      {/* Sign background */}
       <RoundedBox
         args={[19, 3.2, 0.35]}
         radius={0.15}
@@ -310,7 +298,7 @@ function GamingSign() {
         />
       </RoundedBox>
 
-      {/* Sign border */}
+      {/* Neon sign borders */}
       <NeonBar
         position={[0, 1.55, 0.22]}
         size={[18, 0.07, 0.08]}
@@ -323,28 +311,30 @@ function GamingSign() {
         color={NEON.purple}
       />
 
-      {/* Main text */}
+      {/* Main brand */}
       <Text
         position={[0, 0.35, 0.23]}
-        fontSize={1.65}
+        fontSize={1.15}
         color="#ffffff"
         anchorX="center"
         anchorY="middle"
         outlineWidth={0.035}
         outlineColor="#00e5ff"
+        letterSpacing={0.06}
       >
-        NEXUS GAMING
+        NINETY GAMING HOUSE
       </Text>
 
+      {/* Brand tagline */}
       <Text
         position={[0, -0.8, 0.23]}
         fontSize={0.42}
-        color="#00e5ff"
+        color={NEON.cyan}
         anchorX="center"
         anchorY="middle"
         letterSpacing={0.25}
       >
-        PLAY  •  COMPETE  •  WIN
+        PLAY • COMPETE • WIN
       </Text>
     </group>
   );
@@ -357,7 +347,6 @@ function GamingSign() {
 function CeilingDecor() {
   return (
     <group>
-      {/* Suspended geometric LED frames */}
       {[-13, 0, 13].map((z, i) => (
         <group key={z} position={[0, 8.8, z]}>
           <NeonBar
@@ -386,7 +375,6 @@ function CeilingDecor() {
         </group>
       ))}
 
-      {/* Hanging light fixtures */}
       {[-10, 0, 10].map((x) =>
         [-8, 8].map((z) => (
           <group key={`${x}-${z}`} position={[x, 8, z]}>
@@ -419,18 +407,15 @@ function GamingChair({
 }) {
   return (
     <group position={position} rotation={[0, rotation, 0]}>
-      {/* Chair base */}
       <mesh position={[0, 0.15, 0]}>
         <cylinderGeometry args={[0.45, 0.5, 0.12, 12]} />
         <meshStandardMaterial color="#11121c" metalness={0.8} />
       </mesh>
 
-      {/* Central support */}
       <Box args={[0.12, 0.45, 0.12]} position={[0, 0.4, 0]}>
         <meshStandardMaterial color="#777788" metalness={0.9} />
       </Box>
 
-      {/* Seat */}
       <RoundedBox
         args={[1.1, 0.25, 1]}
         radius={0.15}
@@ -440,7 +425,6 @@ function GamingChair({
         <meshStandardMaterial color="#17182b" roughness={0.7} />
       </RoundedBox>
 
-      {/* Backrest */}
       <RoundedBox
         args={[1.05, 1.6, 0.25]}
         radius={0.18}
@@ -451,24 +435,17 @@ function GamingChair({
         <meshStandardMaterial color="#20213a" roughness={0.7} />
       </RoundedBox>
 
-      {/* Shoulder cushions */}
-      <RoundedBox
-        args={[0.22, 1.1, 0.28]}
-        radius={0.1}
-        position={[-0.4, 1.6, -0.18]}
-      >
-        <meshStandardMaterial color={NEON.purple} />
-      </RoundedBox>
+      {[-0.4, 0.4].map((x) => (
+        <RoundedBox
+          key={x}
+          args={[0.22, 1.1, 0.28]}
+          radius={0.1}
+          position={[x, 1.6, -0.18]}
+        >
+          <meshStandardMaterial color={NEON.purple} />
+        </RoundedBox>
+      ))}
 
-      <RoundedBox
-        args={[0.22, 1.1, 0.28]}
-        radius={0.1}
-        position={[0.4, 1.6, -0.18]}
-      >
-        <meshStandardMaterial color={NEON.purple} />
-      </RoundedBox>
-
-      {/* Armrests */}
       {[-0.65, 0.65].map((x) => (
         <group key={x}>
           <Box
@@ -531,7 +508,6 @@ function PlayerAvatar({
 function PCTower({ color }: { color: string }) {
   return (
     <group>
-      {/* PC case */}
       <RoundedBox
         args={[0.65, 1.25, 0.85]}
         radius={0.08}
@@ -545,7 +521,6 @@ function PCTower({ color }: { color: string }) {
         />
       </RoundedBox>
 
-      {/* Glass side panel */}
       <Box
         args={[0.015, 0.95, 0.65]}
         position={[0.33, 0.65, 0]}
@@ -559,7 +534,6 @@ function PCTower({ color }: { color: string }) {
         />
       </Box>
 
-      {/* RGB fans */}
       {[-0.3, 0, 0.3].map((y) => (
         <mesh
           key={y}
@@ -575,7 +549,6 @@ function PCTower({ color }: { color: string }) {
         </mesh>
       ))}
 
-      {/* Tower RGB strip */}
       <NeonBar
         position={[0.36, 0.65, 0.36]}
         size={[0.04, 1.05, 0.04]}
@@ -610,7 +583,6 @@ function PCModel({
       isEditMode={isEditMode}
       onDragEnd={(newPos) => onMove(pc.pc_id, newPos)}
     >
-      {/* Desk */}
       <RoundedBox
         args={[3.2, 0.16, 1.65]}
         position={[0, 0.85, 0]}
@@ -625,7 +597,6 @@ function PCModel({
         />
       </RoundedBox>
 
-      {/* Desk legs */}
       {[-1.4, 1.4].map((x) =>
         [-0.65, 0.65].map((z) => (
           <Box
@@ -638,14 +609,12 @@ function PCModel({
         ))
       )}
 
-      {/* Desk RGB edge */}
       <NeonBar
         position={[0, 0.78, 0.82]}
         size={[3, 0.055, 0.06]}
         color={color}
       />
 
-      {/* Monitor body */}
       <RoundedBox
         args={[1.55, 1, 0.12]}
         position={[0, 1.65, -0.48]}
@@ -671,7 +640,6 @@ function PCModel({
         />
       </RoundedBox>
 
-      {/* Monitor screen */}
       <Plane
         args={[1.4, 0.85]}
         position={[0, 1.65, -0.412]}
@@ -684,7 +652,6 @@ function PCModel({
         />
       </Plane>
 
-      {/* Screen decorative content */}
       <NeonBar
         position={[-0.35, 1.75, -0.4]}
         size={[0.55, 0.035, 0.015]}
@@ -697,7 +664,6 @@ function PCModel({
         color={NEON.cyan}
       />
 
-      {/* Monitor stand */}
       <Box
         args={[0.16, 0.45, 0.15]}
         position={[0, 1.15, -0.48]}
@@ -712,16 +678,12 @@ function PCModel({
         <meshStandardMaterial color="#333747" />
       </Box>
 
-      {/* Second small monitor */}
       <RoundedBox
         args={[0.9, 0.65, 0.1]}
         position={[-1, 1.45, -0.4]}
         radius={0.04}
       >
-        <meshStandardMaterial
-          color="#050610"
-          metalness={0.7}
-        />
+        <meshStandardMaterial color="#050610" metalness={0.7} />
       </RoundedBox>
 
       <Plane
@@ -735,7 +697,6 @@ function PCModel({
         />
       </Plane>
 
-      {/* Gaming keyboard */}
       <RoundedBox
         args={[0.85, 0.07, 0.3]}
         position={[0, 0.98, 0.3]}
@@ -750,26 +711,21 @@ function PCModel({
         color={NEON.pink}
       />
 
-      {/* Mouse */}
-      <mesh position={[0.8, 1, 0.3]} rotation={[0, 0, 0]}>
+      <mesh position={[0.8, 1, 0.3]}>
         <capsuleGeometry args={[0.09, 0.15, 4, 8]} />
         <meshStandardMaterial color="#11121d" />
       </mesh>
 
-      {/* PC tower */}
       <group position={[1.15, 0.9, -0.3]}>
         <PCTower color={color} />
       </group>
 
-      {/* Gaming chair */}
       <GamingChair position={[0, 0, 1.6]} />
 
-      {/* Active player */}
       {isPlaying && (
         <PlayerAvatar position={[0, 1, 1.6]} />
       )}
 
-      {/* PC hostname */}
       <Text
         position={[0, 2.55, -0.3]}
         fontSize={0.38}
@@ -782,7 +738,6 @@ function PCModel({
         {pc.hostname}
       </Text>
 
-      {/* State indicator */}
       <Text
         position={[0, 2.18, -0.3]}
         fontSize={0.2}
@@ -804,11 +759,7 @@ function ArcadeMachines() {
   return (
     <group>
       {[-18, -13, 13, 18].map((x, i) => (
-        <group
-          key={x}
-          position={[x, 0, -18]}
-        >
-          {/* Arcade cabinet */}
+        <group key={x} position={[x, 0, -18]}>
           <RoundedBox
             args={[1.7, 3.2, 1.3]}
             radius={0.12}
@@ -822,7 +773,6 @@ function ArcadeMachines() {
             />
           </RoundedBox>
 
-          {/* Screen frame */}
           <Box
             args={[1.35, 1.2, 0.08]}
             position={[0, 2.05, 0.67]}
@@ -830,7 +780,6 @@ function ArcadeMachines() {
             <meshStandardMaterial color="#02030b" />
           </Box>
 
-          {/* Arcade screen */}
           <Plane
             args={[1.15, 1]}
             position={[0, 2.05, 0.72]}
@@ -842,7 +791,6 @@ function ArcadeMachines() {
             />
           </Plane>
 
-          {/* Joystick */}
           <mesh position={[-0.35, 1.15, 0.72]}>
             <cylinderGeometry args={[0.045, 0.045, 0.3, 12]} />
             <meshStandardMaterial color="#d1d5db" metalness={0.8} />
@@ -857,12 +805,8 @@ function ArcadeMachines() {
             />
           </mesh>
 
-          {/* Buttons */}
           {[-0.05, 0.2, 0.45].map((bx, j) => (
-            <mesh
-              key={bx}
-              position={[bx, 1.2, 0.73]}
-            >
+            <mesh key={bx} position={[bx, 1.2, 0.73]}>
               <cylinderGeometry args={[0.075, 0.075, 0.06, 16]} />
               <meshStandardMaterial
                 color={j % 2 === 0 ? NEON.cyan : NEON.pink}
@@ -872,7 +816,6 @@ function ArcadeMachines() {
             </mesh>
           ))}
 
-          {/* Neon cabinet base */}
           <NeonBar
             position={[0, 0.12, 0.68]}
             size={[1.35, 0.08, 0.06]}
@@ -891,7 +834,6 @@ function ArcadeMachines() {
 function GamingLounge() {
   return (
     <group position={[15, 0, 13]}>
-      {/* Sofa seat */}
       <RoundedBox
         args={[7, 0.8, 2.2]}
         position={[0, 0.6, 0]}
@@ -901,7 +843,6 @@ function GamingLounge() {
         <meshStandardMaterial color="#25243e" roughness={0.8} />
       </RoundedBox>
 
-      {/* Sofa back */}
       <RoundedBox
         args={[7, 1.5, 0.5]}
         position={[0, 1.5, -0.85]}
@@ -910,7 +851,6 @@ function GamingLounge() {
         <meshStandardMaterial color="#302b4b" />
       </RoundedBox>
 
-      {/* Sofa cushions */}
       {[-2, 0, 2].map((x) => (
         <RoundedBox
           key={x}
@@ -922,14 +862,12 @@ function GamingLounge() {
         </RoundedBox>
       ))}
 
-      {/* Sofa lighting */}
       <NeonBar
         position={[0, 0.15, 1.1]}
         size={[6, 0.06, 0.06]}
         color={NEON.purple}
       />
 
-      {/* Coffee table */}
       <RoundedBox
         args={[3, 0.15, 1.5]}
         position={[0, 0.55, 3]}
@@ -942,7 +880,6 @@ function GamingLounge() {
         />
       </RoundedBox>
 
-      {/* Table legs */}
       {[-1.2, 1.2].map((x) =>
         [-0.5, 0.5].map((z) => (
           <Box
@@ -955,7 +892,6 @@ function GamingLounge() {
         ))
       )}
 
-      {/* Lounge decoration */}
       <Text
         position={[0, 3.1, -1.2]}
         fontSize={0.55}
@@ -969,13 +905,12 @@ function GamingLounge() {
 }
 
 // ============================================================
-// RECEPTION
+// RECEPTION - NINETY GAMING HOUSE
 // ============================================================
 
 function Reception() {
   return (
     <group position={[0, 0, 20]}>
-      {/* Reception platform */}
       <Box
         args={[13, 0.15, 5]}
         position={[0, 0.05, 0]}
@@ -983,7 +918,6 @@ function Reception() {
         <meshStandardMaterial color="#15182a" metalness={0.7} />
       </Box>
 
-      {/* Counter */}
       <RoundedBox
         args={[9, 1.5, 1.8]}
         radius={0.15}
@@ -997,7 +931,6 @@ function Reception() {
         />
       </RoundedBox>
 
-      {/* Counter lighting */}
       <NeonBar
         position={[0, 0.95, 0.62]}
         size={[8.5, 0.08, 0.06]}
@@ -1010,14 +943,17 @@ function Reception() {
         color={NEON.purple}
       />
 
-      {/* Reception branding */}
+      {/* Main reception brand */}
       <Text
         position={[0, 1.9, 0.65]}
-        fontSize={0.75}
+        fontSize={0.65}
         color="#ffffff"
         anchorX="center"
+        anchorY="center"
+        outlineWidth={0.025}
+        outlineColor={NEON.cyan}
       >
-        NEXUS
+        NINETY
       </Text>
 
       <Text
@@ -1025,11 +961,12 @@ function Reception() {
         fontSize={0.3}
         color={NEON.cyan}
         anchorX="center"
+        anchorY="center"
+        letterSpacing={0.15}
       >
-        GAMING CENTER
+        GAMING HOUSE
       </Text>
 
-      {/* Reception monitors */}
       {[-2, 2].map((x) => (
         <group key={x} position={[x, 1.7, -0.3]}>
           <Box args={[1, 0.7, 0.08]}>
@@ -1049,7 +986,6 @@ function Reception() {
         </group>
       ))}
 
-      {/* Reception sign above counter */}
       <Text
         position={[0, 4, -1.5]}
         fontSize={0.85}
@@ -1073,22 +1009,16 @@ function DecorativePlant({
 }) {
   return (
     <group position={position}>
-      {/* Pot */}
       <mesh position={[0, 0.45, 0]}>
         <cylinderGeometry args={[0.55, 0.4, 0.9, 12]} />
-        <meshStandardMaterial
-          color="#202438"
-          roughness={0.6}
-        />
+        <meshStandardMaterial color="#202438" roughness={0.6} />
       </mesh>
 
-      {/* Soil */}
       <mesh position={[0, 0.91, 0]}>
         <cylinderGeometry args={[0.48, 0.48, 0.06, 12]} />
         <meshStandardMaterial color="#292018" />
       </mesh>
 
-      {/* Plant leaves */}
       {[0, 1, 2, 3, 4].map((i) => (
         <mesh
           key={i}
@@ -1104,14 +1034,10 @@ function DecorativePlant({
           ]}
         >
           <capsuleGeometry args={[0.13, 0.75, 4, 8]} />
-          <meshStandardMaterial
-            color="#15803d"
-            roughness={0.8}
-          />
+          <meshStandardMaterial color="#15803d" roughness={0.8} />
         </mesh>
       ))}
 
-      {/* Pot neon ring */}
       <mesh position={[0, 0.5, 0]}>
         <torusGeometry args={[0.48, 0.025, 8, 32]} />
         <meshStandardMaterial
@@ -1137,13 +1063,11 @@ function GamingDecor() {
       <GamingLounge />
       <Reception />
 
-      {/* Decorative plants */}
       <DecorativePlant position={[-22, 0, -22]} />
       <DecorativePlant position={[22, 0, -22]} />
       <DecorativePlant position={[-22, 0, 10]} />
       <DecorativePlant position={[22, 0, 10]} />
 
-      {/* Decorative neon columns */}
       {[-22, 22].map((x) =>
         [-5, 5].map((z) => (
           <group key={`${x}-${z}`} position={[x, 0, z]}>
@@ -1313,7 +1237,6 @@ export default function FloorMap3D({
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Fullscreen handling
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
@@ -1344,13 +1267,12 @@ export default function FloorMap3D({
     }
   };
 
-  // Safe data
   const safePcs = Array.isArray(pcs) ? pcs : [];
+
   const safeMapObjects = Array.isArray(mapObjects)
     ? mapObjects
     : [];
 
-  // Automatic PC positioning
   const pcsWithPositions = safePcs.map((pc, index) => {
     if (
       pc.map_position &&
@@ -1379,10 +1301,11 @@ export default function FloorMap3D({
   return (
     <div
       ref={containerRef}
-      className={`w-full bg-[#05050f] overflow-hidden border border-[#282c4b] shadow-2xl relative ${isFullscreen
+      className={`w-full bg-[#05050f] overflow-hidden border border-[#282c4b] shadow-2xl relative ${
+        isFullscreen
           ? 'h-screen rounded-none border-none'
           : 'h-[700px] rounded-2xl'
-        }`}
+      }`}
     >
       {/* EDIT MODE TOOLBAR */}
       {isEditMode && (
@@ -1422,7 +1345,7 @@ export default function FloorMap3D({
         className="absolute top-4 right-4 z-10 bg-[#111426]/95 hover:bg-[#292e4a] text-white p-2 px-4 rounded-xl border border-[#343957] backdrop-blur transition flex items-center gap-2 shadow-lg"
         title={isFullscreen ? 'Quit fullscreen' : 'Fullscreen'}
       >
-        {isFullscreen ? '🗗 Exit' : '⛶ Fullscreen'}
+        {isFullscreen ? '⤢ Exit' : '⛶ Fullscreen'}
       </button>
 
       {/* LEGEND */}
@@ -1463,10 +1386,8 @@ export default function FloorMap3D({
           toneMappingExposure: 1.15,
         }}
       >
-        {/* Background */}
         <color attach="background" args={['#070817']} />
 
-        {/* Lighting */}
         <ambientLight intensity={0.45} />
 
         <directionalLight
@@ -1476,7 +1397,6 @@ export default function FloorMap3D({
           shadow-mapSize={[2048, 2048]}
         />
 
-        {/* RGB zone lighting */}
         <pointLight
           position={[-15, 7, -15]}
           intensity={45}
@@ -1507,7 +1427,6 @@ export default function FloorMap3D({
 
         <Environment preset="night" />
 
-        {/* ROOM */}
         <Floor />
         <RoomDecor />
         <GamingDecor />
@@ -1573,7 +1492,6 @@ export default function FloorMap3D({
           />
         ))}
 
-        {/* CONTACT SHADOWS */}
         <ContactShadows
           position={[0, 0, 0]}
           opacity={0.55}
@@ -1583,7 +1501,6 @@ export default function FloorMap3D({
           color="#000000"
         />
 
-        {/* CAMERA CONTROLS */}
         <OrbitControls
           makeDefault
           maxPolarAngle={Math.PI / 2.05}

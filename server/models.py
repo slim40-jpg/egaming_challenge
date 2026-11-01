@@ -149,6 +149,8 @@ class Session(db.Model):
     )
 
     user = db.relationship('User', backref='sessions')
+    status = db.Column(db.String(20), default='active') 
+    paused_at = db.Column(db.DateTime, nullable=True)
 
 class Reservation(db.Model):
     __tablename__ = 'reservations'

@@ -6,12 +6,17 @@ import './globals.css';
 import { Toaster } from 'react-hot-toast';
 
 const inter = Inter({ subsets: ['latin'] });
-
-export const metadata: Metadata = {
+export const metadata = {
   title: 'Ninety Gaming House',
-  description: 'Intelligent eSports Venue Management Platform',
+  description: 'Intelligent eSports Venue',
+  manifest: '/manifest.json',
+  themeColor: '#e94560',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Ninety',
+  },
 };
-
 export default function RootLayout({
   children,
 }: {

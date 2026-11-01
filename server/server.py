@@ -5,10 +5,10 @@ import json
 import time
 import socket
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 import uuid
-
+import requests
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import (
@@ -87,12 +87,10 @@ def heartbeat():
         pc = PC(id=pc_id)
         db.session.add(pc)
 
-    # ── Extract telemetry from the NESTED shape the agent sends ──
     features = data.get('features') or {}
     hardware = data.get('hardware') or {}
 
     def _num(*candidates):
-        """First candidate that parses as float, else 0.0."""
         for c in candidates:
             if c is None:
                 continue
@@ -103,12 +101,11 @@ def heartbeat():
         return 0.0
 
     def _text(*candidates):
-        """First non-empty candidate, else None."""
         for c in candidates:
             if c:
                 return c
         return None
-    
+
     pc.hostname = _text(data.get('hostname'), pc.hostname)
     pc.ip_address = _text(data.get('ip_address'), data.get('ip'), pc.ip_address)
     pc.status = 'online'
@@ -125,7 +122,6 @@ def heartbeat():
     if 'is_fullscreen' in features:
         pc.is_fullscreen = bool(features['is_fullscreen'])
 
-    # 👇 NEW: input device status (keyboard + mouse)
     if 'has_keyboard' in features:
         pc.has_keyboard = bool(features['has_keyboard'])
     if 'has_mouse' in features:
@@ -145,12 +141,18 @@ def heartbeat():
     pc.gpu_model = _text(hardware.get('gpu'), data.get('gpu_model'), pc.gpu_model)
     pc.ram_size  = _text(hardware.get('ram'), data.get('ram_total'), pc.ram_size)
 
+    # 👇 NEW: Resume paused session if PC comes back online
+    paused_session = Session.query.filter_by(pc_id=pc_id, status='paused').first()
+    if paused_session and paused_session.paused_at:
+        pause_duration = (datetime.utcnow() - paused_session.paused_at).total_seconds()
+        paused_session.start_time = paused_session.start_time + timedelta(seconds=pause_duration)
+        paused_session.status = 'active'
+        paused_session.paused_at = None
+        print(f"▶ Session resumed for {pc_id}. Added {pause_duration}s to start_time.")
+
     db.session.commit()
 
-    # Optional: log to confirm
-    print(f'💓 {pc_id}  cpu={pc.cpu_usage}  ram={pc.ram_usage}  gpu={pc.gpu_usage}  '
-          f'kb={pc.has_keyboard}  mouse={pc.has_mouse}')
-
+    print(f' {pc_id}  cpu={pc.cpu_usage}  ram={pc.ram_usage}  gpu={pc.gpu_usage}')
     return jsonify({'status': 'ok'})
 
 
@@ -411,26 +413,56 @@ def start_session():
 @app.route('/api/session/end', methods=['POST'])
 @jwt_required()
 def end_session():
+    
+    print("🚨 END_SESSION ROUTE HIT 🚨") # 👈 If you don't see this, it's cached code.
     data = request.get_json() or {}
     pc_id = data.get('pc_id')
+    
     s = Session.query.filter(
         Session.pc_id == pc_id,
-        Session.status == 'active'
+        Session.status.in_(['active', 'paused'])
     ).first()
+    
     if not s:
         return jsonify({'status': 'error', 'message': 'no active session'}), 404
 
+    # 1. Calculate duration and cost
     s.end_time = datetime.utcnow()
     duration_sec = (s.end_time - s.start_time).total_seconds()
     s.cost = round((duration_sec / 60) * s.price_per_minute, 2)
     s.status = 'completed'
+    
+    # 2. Deduct from Cloud Wallet
+    cloud_url = os.getenv('CLOUD_API_URL', 'http://cloud:5000')
+    center_api_key = os.getenv('CENTER_API_KEY', '')
+    
+    try:
+        # We send the username, the cost, and duration to the cloud
+        response = requests.post(
+            f'{cloud_url}/api/wallet/deduct',
+            json={
+                'username': s.user_name,
+                'amount': s.cost,
+                'duration_minutes': round(duration_sec / 60, 2)
+            },
+            headers={'Authorization': f'Bearer {center_api_key}'},
+            timeout=5
+        )
+        
+        if response.status_code == 200:
+            print(f"💰 Deducted {s.cost} TND from {s.user_name} in the cloud.")
+        else:
+            print(f"⚠️ Failed to deduct from cloud: {response.text}")
+            
+    except Exception as e:
+        print(f"❌ Cloud connection failed: {e}")
+
     db.session.commit()
 
     return jsonify({'status': 'ok', 'session': {
         'duration_minutes': round(duration_sec / 60, 2),
         'cost': s.cost,
     }})
-
 
 # ─────────────────────────────────────────────────────────────
 # Wallet
@@ -494,17 +526,24 @@ def topup():
 # ─────────────────────────────────────────────────────────────
 
 def mark_offline_pcs():
-    """Mark PCs offline if no heartbeat for 30s."""
-    threshold = datetime.utcnow().timestamp() - 30
+    """Mark PCs offline if no heartbeat for 30s. Pause their sessions."""
+    threshold = datetime.utcnow().timestamp() - 5
     dirty = False
     for pc in PC.query.all():
         if pc.last_heartbeat and pc.last_heartbeat.timestamp() < threshold:
             if pc.status != 'offline':
                 pc.status = 'offline'
                 dirty = True
+                
+                # 👇 NEW: Pause active session if PC drops offline
+                active_session = Session.query.filter_by(pc_id=pc.id, status='active').first()
+                if active_session:
+                    active_session.status = 'paused'
+                    active_session.paused_at = datetime.utcnow()
+                    print(f"⏸️ Session paused for {pc.id} due to network drop.")
+                    
     if dirty:
         db.session.commit()
-
 
 # ─────────────────────────────────────────────────────────────
 # UDP discovery broadcaster

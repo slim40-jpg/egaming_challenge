@@ -8,11 +8,12 @@ from flask_jwt_extended import (
 )
 from flask_bcrypt import Bcrypt
 from dotenv import load_dotenv
+import uuid
 
 # 👇 Import the dedicated MFA module
 import mfa
 
-from models import db, User, PCMirror, Reservation, Transaction, Plan, Subscription
+from models import db, User, PCMirror, Reservation, Transaction, Plan, Subscription , Tournament , TournamentTeam
 
 load_dotenv()
 
@@ -282,7 +283,9 @@ def my_reservations():
     ).all()
     return jsonify({'status': 'ok', 'reservations': [r.to_dict() for r in rows]})
 
-
+# ─────────────────────────────────────────────────────────────
+# Admin Reservation Management
+# ─────────────────────────────────────────────────────────────
 @app.route('/api/reservations/create', methods=['POST'])
 @jwt_required()
 def create_reservation():
@@ -315,6 +318,7 @@ def create_reservation():
     if pc.state == 'maintenance':
         return jsonify({'error': 'PC under maintenance'}), 409
 
+    # Check for conflicts only with 'accepted' or 'paid'
     conflict = Reservation.query.filter(
         Reservation.pc_id == pc_id,
         Reservation.status.in_(['accepted', 'paid']),
@@ -324,6 +328,7 @@ def create_reservation():
     if conflict:
         return jsonify({'error': 'time slot already booked'}), 409
 
+    # Create the request as PENDING
     r = Reservation(
         id=os.urandom(16).hex(),
         user_name=user.username,
@@ -332,121 +337,125 @@ def create_reservation():
         pc_id=pc_id,
         start_time=start_dt,
         end_time=end_dt,
-        status='accepted',
+        status='pending', # 👈 Default to pending
     )
     db.session.add(r)
     db.session.commit()
 
     return jsonify({'status': 'ok', 'reservation': r.to_dict()}), 201
 
+@app.route('/api/admin/reservations', methods=['GET'])
+@admin_required
+def admin_list_all_reservations():
+    """Admin fetches all pending/accepted reservations with user details."""
+    # Join with User to get the email
+    results = db.session.query(Reservation, User).join(
+        User, Reservation.user_email == User.email
+    ).filter(
+        Reservation.status.in_(['pending', 'accepted'])
+    ).order_by(Reservation.start_time.asc()).all()
 
-@app.route('/api/reservations/book-and-pay', methods=['POST'])
-@jwt_required()
-def book_and_pay_reservation():
-    """
-    Book a PC AND pay for it from the user's wallet in one atomic operation.
-    Applies the user's active subscription discount if any.
-    Returns 402 if the wallet has insufficient funds.
-    """
-    user_id = int(get_jwt_identity())
-    user = User.query.get(user_id)
+    res_list = []
+    for res, user in results:
+        data = res.to_dict()
+        data['email'] = user.email # Add user email
+        res_list.append(data)
+
+    return jsonify({'status': 'ok', 'reservations': res_list})
+
+@app.route('/api/admin/reservations/<rid>/approve', methods=['POST'])
+@admin_required
+def approve_reservation(rid):
+    """Admin approves a pending reservation. Deducts funds here."""
+    r = Reservation.query.get(rid)
+    if not r:
+        return jsonify({'error': 'Reservation not found'}), 404
+
+    if r.status != 'pending':
+        return jsonify({'error': 'Only pending reservations can be approved'}), 400
+
+    user = User.query.filter_by(username=r.user_name).first()
     if not user:
-        return jsonify({'error': 'user not found'}), 404
+        return jsonify({'error': 'User not found'}), 404
 
-    data = request.get_json() or {}
-    pc_id = data.get('pc_id')
-    start = data.get('start_time')
-    end = data.get('end_time')
-    center_id = data.get('center_id', 'main')
-
-    if not pc_id or not start or not end:
-        return jsonify({'error': 'pc_id, start_time, and end_time are required'}), 400
-
-    try:
-        start_dt = datetime.fromisoformat(start.replace('Z', '+00:00')).replace(tzinfo=None)
-        end_dt = datetime.fromisoformat(end.replace('Z', '+00:00')).replace(tzinfo=None)
-    except Exception:
-        return jsonify({'error': 'Invalid datetime format'}), 400
-
-    if end_dt <= start_dt:
-        return jsonify({'error': 'end_time must be after start_time'}), 400
-
-    duration_minutes = (end_dt - start_dt).total_seconds() / 60.0
-    if duration_minutes < 30:
-        return jsonify({'error': 'Minimum booking duration is 30 minutes'}), 400
-
-    pc = PCMirror.query.filter_by(center_id=center_id, pc_id=pc_id).first()
-    if not pc:
-        return jsonify({'error': 'PC not found'}), 404
-    if pc.state == 'maintenance':
-        return jsonify({'error': 'PC is under maintenance'}), 400
-
-    conflict = Reservation.query.filter(
-        Reservation.pc_id == pc_id,
-        Reservation.status.in_(['accepted', 'paid']),
-        Reservation.start_time < end_dt,
-        Reservation.end_time > start_dt,
-    ).first()
-    if conflict:
-        return jsonify({'error': 'PC is not available in that time slot'}), 409
-
+    # Calculate cost
+    duration_minutes = (r.end_time - r.start_time).total_seconds() / 60.0
     base_price_per_minute = 0.10
     base_cost = duration_minutes * base_price_per_minute
 
-    sub = Subscription.query.filter_by(user_id=user_id, is_active=True).first()
+    # Apply subscription discount
+    sub = Subscription.query.filter_by(user_id=user.id, is_active=True).first()
     discount_percent = 0
     plan_name = 'Free / Guest'
+    
     if sub and sub.expires_at and sub.expires_at >= datetime.utcnow():
         plan_name = sub.plan.name if sub.plan else 'Free / Guest'
         discount_percent = sub.plan.discount_percent if sub.plan else 0
 
     final_cost = round(base_cost * (1 - discount_percent / 100.0), 2)
 
+    # Check funds
     if user.wallet_balance < final_cost:
         return jsonify({
-            'error': 'Insufficient funds',
+            'error': 'Insufficient funds for this player',
             'required': final_cost,
-            'balance': user.wallet_balance,
-            'missing': round(final_cost - user.wallet_balance, 2),
+            'balance': user.wallet_balance
         }), 402
 
+    # Deduct funds and log transaction
     user.wallet_balance = round(user.wallet_balance - final_cost, 2)
-
-    r = Reservation(
-        id=os.urandom(16).hex(),
-        user_name=user.username,
-        user_email=user.email,
-        center_id=center_id,
-        pc_id=pc_id,
-        start_time=start_dt,
-        end_time=end_dt,
-        status='paid',
-    )
-    db.session.add(r)
-
     tx = Transaction(
         user_id=user.id,
         amount=-final_cost,
         type='session_reservation',
-        description=f'Booking {pc_id} · {duration_minutes:.0f}min · {plan_name}'
-                    + (f' (-{discount_percent}%)' if discount_percent else ''),
-        balance_after=user.wallet_balance,
+        description=f'Approved Booking {r.pc_id} · {duration_minutes:.0f}min · {plan_name}',
+        balance_after=user.wallet_balance
     )
     db.session.add(tx)
+
+    # Change status to accepted
+    r.status = 'accepted'
     db.session.commit()
+
+    return jsonify({'status': 'ok', 'reservation': r.to_dict(), 'new_balance': user.wallet_balance})
+
+@app.route('/api/admin/reservations/<rid>/reject', methods=['POST'])
+@admin_required
+def reject_reservation(rid):
+    """Admin rejects a reservation."""
+    r = Reservation.query.get(rid)
+    if not r:
+        return jsonify({'error': 'Reservation not found'}), 404
+    
+    r.status = 'rejected'
+    db.session.commit()
+    return jsonify({'status': 'ok', 'reservation': r.to_dict()})
+
+@app.route('/api/reservations/pc/<pc_id>/calendar', methods=['GET'])
+def get_pc_calendar(pc_id):
+    """Player fetches accepted reservations for a PC to see availability."""
+    now = datetime.utcnow()
+    # Fetch accepted reservations in the future
+    reservations = Reservation.query.filter(
+        Reservation.pc_id == pc_id,
+        Reservation.status == 'accepted',
+        Reservation.end_time > now
+    ).all()
 
     return jsonify({
         'status': 'ok',
-        'reservation': r.to_dict(),
-        'payment': {
-            'base_cost': round(base_cost, 2),
-            'discount_percent': discount_percent,
-            'final_cost': final_cost,
-            'new_balance': user.wallet_balance,
-        },
-        'transaction': tx.to_dict(),
-    }), 201
+        'reservations': [r.to_dict() for r in reservations]
+    })
 
+
+@app.route('/api/reservations/book-and-pay', methods=['POST'])
+@jwt_required()
+def book_and_pay_reservation():
+    """
+    Redirects to create_reservation.
+    Payment is no longer handled here. It is handled when Admin approves.
+    """
+    return create_reservation()
 
 @app.route('/api/reservations/<rid>/cancel', methods=['POST'])
 @jwt_required()
@@ -461,14 +470,15 @@ def cancel_reservation(rid):
     if r.user_email != user.email and claims.get('role') != 'admin':
         return jsonify({'error': 'forbidden'}), 403
 
-    if r.status not in ('accepted', 'paid'):
+    if r.status not in ('pending', 'accepted'):
         return jsonify({'error': f'cannot cancel reservation with status {r.status}'}), 400
 
-    was_paid = (r.status == 'paid')
+    was_accepted = (r.status == 'accepted')
     r.status = 'cancelled'
 
     refund_info = None
-    if was_paid:
+    if was_accepted:
+        # Calculate refund
         duration_minutes = (r.end_time - r.start_time).total_seconds() / 60.0
         base_cost = duration_minutes * 0.10
 
@@ -478,7 +488,6 @@ def cancel_reservation(rid):
             discount_percent = sub.plan.discount_percent if sub.plan else 0
 
         refund_amount = round(base_cost * (1 - discount_percent / 100.0), 2)
-
         now = datetime.utcnow()
         hours_until_start = (r.start_time - now).total_seconds() / 3600.0
 
@@ -492,17 +501,9 @@ def cancel_reservation(rid):
                 balance_after=user.wallet_balance,
             )
             db.session.add(tx)
-            refund_info = {
-                'refunded': True,
-                'amount': refund_amount,
-                'new_balance': user.wallet_balance,
-                'reason': 'Cancelled more than 1 hour before start',
-            }
+            refund_info = {'refunded': True, 'amount': refund_amount}
         else:
-            refund_info = {
-                'refunded': False,
-                'reason': 'Cancelled less than 1 hour before start — no refund',
-            }
+            refund_info = {'refunded': False, 'reason': 'Less than 1 hour before start'}
 
     db.session.commit()
 
@@ -511,8 +512,6 @@ def cancel_reservation(rid):
         'reservation': r.to_dict(),
         'refund': refund_info,
     })
-
-
 # ─────────────────────────────────────────────────────────────
 # WALLET ENDPOINTS
 # ─────────────────────────────────────────────────────────────
@@ -612,16 +611,16 @@ def deduct_wallet():
     if user.wallet_balance < amount:
         return jsonify({'error': 'Insufficient funds', 'balance': user.wallet_balance}), 402
 
+    # Deduct the amount
     user.wallet_balance -= amount
 
+    # Create transaction log
     tx = Transaction(
         user_id=user.id,
-        amount=amount,
+        amount=-amount,
         type='session_deduction',
-        description=f'Gaming session ({duration} mins)',
-        balance_after=user.wallet_balance
+        description=f'Gaming session ({duration} mins)'
     )
-
     db.session.add(tx)
     db.session.commit()
 
@@ -630,7 +629,6 @@ def deduct_wallet():
         'new_balance': user.wallet_balance,
         'message': 'Session deducted successfully'
     })
-
 
 @app.route('/api/admin/wallet/adjust', methods=['POST'])
 @jwt_required()
@@ -678,10 +676,22 @@ def admin_adjust_wallet():
     })
 
 
-# ─────────────────────────────────────────────────────────────
-# PLANS & SUBSCRIPTIONS
-# PLANS & SUBSCRIPTIONS
-# ─────────────────────────────────────────────────────────────
+@app.route('/api/reservations/pc/<pc_id>', methods=['GET'])
+@jwt_required()
+def get_pc_reservations(pc_id):
+    """Get all reservations for a specific PC."""
+    # Get current time to separate past and upcoming
+    now = datetime.utcnow()
+    
+    reservations = Reservation.query.filter_by(pc_id=pc_id).order_by(
+        Reservation.start_time.desc()
+    ).all()
+
+    return jsonify({
+        'status': 'ok',
+        'reservations': [r.to_dict() for r in reservations],
+        'now': now.isoformat()
+    })
 
 @app.route('/api/plans', methods=['GET'])
 def list_plans():
@@ -1091,7 +1101,46 @@ def admin_get_user(user_id):
         'subscription': sub.to_dict() if sub else None,
     })
 
+@app.route('/api/admin/tournaments', methods=['POST'])
+@admin_required
+def create_tournament():
+    data = request.get_json() or {}
+    name = data.get('name')
+    game = data.get('game', 'Valorant')
+    teams_list = data.get('teams', [])
 
+    if not name or len(teams_list) < 2:
+        return jsonify({'error': 'Name and at least 2 teams required'}), 400
+
+    t_id = str(uuid.uuid4())
+    t = Tournament(id=t_id, name=name, game=game, status='pending')
+    db.session.add(t)
+
+    for team_name in teams_list:
+        db.session.add(TournamentTeam(tournament_id=t_id, name=team_name))
+
+    db.session.commit()
+    
+    return jsonify({'status': 'ok', 'tournament_id': t_id}), 201
+
+@app.route('/api/admin/tournaments/<t_id>', methods=['GET'])
+@admin_required
+def get_tournament(t_id):
+    t = Tournament.query.get(t_id)
+    if not t:
+        return jsonify({'error': 'Tournament not found'}), 404
+        
+    teams = [{'id': team.id, 'name': team.name, 'score': team.score} for team in t.teams]
+    return jsonify({
+        'status': 'ok',
+        'tournament': {
+            'id': t.id,
+            'name': t.name,
+            'game': t.game,
+            'status': t.status,
+            'teams': teams
+        }
+    })
 @app.route('/api/admin/users/<int:user_id>/topup', methods=['POST'])
 @admin_required
 def admin_topup_user(user_id):
