@@ -1,4 +1,4 @@
-
+﻿
 'use client';
 
 import React, { useMemo, useState, useEffect, useRef } from 'react';
@@ -334,7 +334,7 @@ function GamingSign() {
         anchorY="middle"
         letterSpacing={0.25}
       >
-        PLAY • COMPETE • WIN
+        PLAY â€¢ COMPETE â€¢ WIN
       </Text>
     </group>
   );
@@ -949,7 +949,7 @@ function Reception() {
         fontSize={0.65}
         color="#ffffff"
         anchorX="center"
-        anchorY="center"
+        anchorY="middle"
         outlineWidth={0.025}
         outlineColor={NEON.cyan}
       >
@@ -961,7 +961,7 @@ function Reception() {
         fontSize={0.3}
         color={NEON.cyan}
         anchorX="center"
-        anchorY="center"
+        anchorY="middle"
         letterSpacing={0.15}
       >
         GAMING HOUSE
@@ -1311,7 +1311,7 @@ export default function FloorMap3D({
       {isEditMode && (
         <div className="absolute top-4 left-4 z-10 bg-[#111426]/95 p-4 rounded-xl border border-[#343957] backdrop-blur">
           <h3 className="text-white font-bold mb-3">
-            🛠️ Gaming Center Editor
+            ðŸ› ï¸ Gaming Center Editor
           </h3>
 
           <div className="flex flex-wrap gap-2">
@@ -1319,21 +1319,21 @@ export default function FloorMap3D({
               onClick={() => onAddObject?.('wall')}
               className="px-3 py-2 bg-[#20243b] text-white rounded-lg hover:bg-[#343957] border border-[#414767] text-sm"
             >
-              🧱 Wall
+              ðŸ§± Wall
             </button>
 
             <button
               onClick={() => onAddObject?.('desk')}
               className="px-3 py-2 bg-[#20243b] text-white rounded-lg hover:bg-[#343957] border border-[#414767] text-sm"
             >
-              🪑 Desk
+              ðŸª‘ Desk
             </button>
 
             <button
               onClick={() => onAddObject?.('plant')}
               className="px-3 py-2 bg-[#20243b] text-white rounded-lg hover:bg-[#343957] border border-[#414767] text-sm"
             >
-              🪴 Plant
+              ðŸª´ Plant
             </button>
           </div>
         </div>
@@ -1345,7 +1345,7 @@ export default function FloorMap3D({
         className="absolute top-4 right-4 z-10 bg-[#111426]/95 hover:bg-[#292e4a] text-white p-2 px-4 rounded-xl border border-[#343957] backdrop-blur transition flex items-center gap-2 shadow-lg"
         title={isFullscreen ? 'Quit fullscreen' : 'Fullscreen'}
       >
-        {isFullscreen ? '⤢ Exit' : '⛶ Fullscreen'}
+        {isFullscreen ? 'â¤¢ Exit' : 'â›¶ Fullscreen'}
       </button>
 
       {/* LEGEND */}
@@ -1514,3 +1514,4 @@ export default function FloorMap3D({
     </div>
   );
 }
+
