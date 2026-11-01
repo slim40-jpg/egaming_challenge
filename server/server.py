@@ -212,19 +212,22 @@ def poll_commands(pc_id):
 # ─────────────────────────────────────────────────────────────
 # Admin / dashboard endpoints (JWT)
 # ─────────────────────────────────────────────────────────────
-
 @app.route('/api/pcs', methods=['GET'])
 @jwt_required()
 def list_pcs():
     pcs = PC.query.all()
     return jsonify({'status': 'ok', 'pcs': [
         {
-            'pc_id': p.pc_id,
-            'hostname': p.hostname,
-            'online': p.online,
+            'pc_id': p.id,
+            'hostname': p.hostname or p.id.split('-')[0], 
+            'online': p.status == 'online',
             'state': compute_state(p),
             'current_game': p.current_game,
-            'cpu': p.cpu, 'ram': p.ram, 'gpu': p.gpu,
+            'cpu': getattr(p, 'cpu_usage', 0), 
+            'ram': getattr(p, 'ram_usage', 0), 
+            'gpu': getattr(p, 'gpu_usage', 0),
+            'installed_games': p.installed_games or [],
+            'map_position': p.map_position,
         } for p in pcs
     ]})
 
@@ -273,6 +276,7 @@ def pc_detail(pc_id):
     })
 
 
+
 @app.route('/api/pc/<pc_id>/games', methods=['GET'])
 @jwt_required()
 def pc_games(pc_id):
@@ -319,28 +323,6 @@ def launch_game():
     db.session.commit()
     return jsonify({'status': 'ok'})
 
-@app.route('/api/pc/<pc_id>/position', methods=['PUT'])
-@admin_required
-def update_pc_position(pc_id):
-    data = request.get_json() or {}
-    pos = data.get('position')
-    if not pos:
-        return jsonify({'error': 'position required'}), 400
-        
-    pc = PC.query.filter_by(id=pc_id).first()
-    if not pc:
-        return jsonify({'error': 'PC not found'}), 404
-        
-    pc.map_position = pos
-    db.session.commit()
-    return jsonify({'status': 'ok', 'position': pc.map_position})
-# ─────────────────────────────────────────────────────────────
-# Sessions
-# ─────────────────────────────────────────────────────────────
-# ─────────────────────────────────────────────────────────────
-# Map Decorations (Walls, Desks, Plants)
-# ─────────────────────────────────────────────────────────────
-
 @app.route('/api/map/objects', methods=['GET'])
 @jwt_required()
 def get_map_objects():
@@ -368,23 +350,29 @@ def add_map_object():
     db.session.commit()
     return jsonify({'status': 'ok', 'object': obj.to_dict()}), 201
 
-@app.route('/api/map/objects/<obj_id>/position', methods=['PUT'])
+@app.route('/api/pc/<pc_id>/position', methods=['PUT'])
 @admin_required
-def update_map_object_position(obj_id):
-    """Update the position of a decoration when dragged"""
+def update_pc_position(pc_id):
     data = request.get_json() or {}
     pos = data.get('position')
+    
     if not pos:
         return jsonify({'error': 'position required'}), 400
         
-    obj = MapDecoration.query.filter_by(id=obj_id).first()
-    if not obj:
-        return jsonify({'error': 'Object not found'}), 404
+    pc = PC.query.filter_by(id=pc_id).first()
+    if not pc:
+        return jsonify({'error': 'PC not found'}), 404
         
-    obj.position = pos
-    db.session.commit()
-    return jsonify({'status': 'ok', 'object': obj.to_dict()})
-
+    try:
+        pc.map_position = pos
+        db.session.commit()
+        print(f"✅ [DB SAVE] Position for {pc_id}: {pos}") 
+        return jsonify({'status': 'ok', 'position': pc.map_position})
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ [DB ERROR] Failed to save position: {e}")
+        return jsonify({'error': str(e)}), 500
+    
 @app.route('/api/map/objects/<obj_id>', methods=['DELETE'])
 @admin_required
 def delete_map_object(obj_id):
