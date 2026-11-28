@@ -1,0 +1,6 @@
+# Starter rules for a controlled lab. Replace example networks/ports with your actual lab values.
+# Alert on repeated TCP SYN attempts to the local game API port (example port 8003).
+alert tcp any any -> $HOME_NET 8003 (msg:"EGAMING possible TCP connection probing on API port"; flags:S; threshold:type both, track by_src, count 30, seconds 10; sid:9001001; rev:1;)
+
+# Alert on cleartext HTTP Authorization header keyword (only if traffic is visible to Suricata).
+alert http $HOME_NET any -> $HOME_NET any (msg:"EGAMING cleartext Authorization header observed"; http.header; content:"Authorization:"; nocase; sid:9001002; rev:1;)

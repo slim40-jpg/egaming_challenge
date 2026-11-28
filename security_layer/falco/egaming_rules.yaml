@@ -1,0 +1,30 @@
+- rule: E-Gaming Shell Spawned In Application Container
+  desc: Detect a shell spawned inside an application container.
+  condition: >
+    container and spawned_process and
+    (proc.name in (bash, sh, dash, zsh) or proc.pname in (bash, sh, dash))
+  output: >
+    Shell spawned in container (user=%user.name command=%proc.cmdline
+    container=%container.name image=%container.image.repository)
+  priority: WARNING
+  tags: [container, execution, egaming]
+
+- rule: E-Gaming Sensitive File Read
+  desc: Detect reads of common Linux credential files inside containers.
+  condition: >
+    container and open_read and
+    fd.name in (/etc/shadow, /root/.ssh/id_rsa, /root/.ssh/authorized_keys)
+  output: >
+    Sensitive file read (file=%fd.name user=%user.name container=%container.name)
+  priority: WARNING
+  tags: [container, filesystem, egaming]
+
+- rule: E-Gaming Package Manager In Runtime Container
+  desc: Detect package manager activity in a running application container.
+  condition: >
+    container and spawned_process and
+    proc.name in (apt, apt-get, apk, yum, dnf)
+  output: >
+    Package manager executed in container (command=%proc.cmdline container=%container.name)
+  priority: NOTICE
+  tags: [container, change-management, egaming]
